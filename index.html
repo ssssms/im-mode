@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>iM모드 · iM뱅크 AI 어시스턴트</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet"/>
+<script src="menu-data.js"></script>
+<link rel="icon" href="ci.png">
+<style>
+:root{
+  --im-teal:#00C7A9;
+  --im-teal-dark:#007a68;
+  --im-teal-light:#6ed5c4;
+  --im-teal-bg:#e6faf7;
+  --im-lime:#E2F15E;
+  --im-lime-dark:#b8e84a;
+}
+*{font-family:'Noto Sans KR',sans-serif;box-sizing:border-box}
+body{background:linear-gradient(180deg,#f0fbf9 0%,#f8fafc 30%)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mic-pulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}70%{box-shadow:0 0 0 14px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+@keyframes wave{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+@keyframes blink{0%,80%,100%{opacity:.2;transform:scale(.8)}40%{opacity:1;transform:scale(1.1)}}
+.card{transition:transform .18s,box-shadow .18s;cursor:pointer}
+.card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.10)}
+.card-in{animation:fadeUp .35s ease forwards;opacity:0}
+.mic-active{animation:mic-pulse 1.2s infinite}
+.wave-bar{width:3px;border-radius:3px;background:#6366f1}
+.w1{animation:wave .8s ease-in-out infinite 0s}.w2{animation:wave .8s ease-in-out infinite .1s}
+.w3{animation:wave .8s ease-in-out infinite .2s}.w4{animation:wave .8s ease-in-out infinite .1s}
+.w5{animation:wave .8s ease-in-out infinite 0s}
+.d1{animation:blink 1.2s infinite 0s}.d2{animation:blink 1.2s infinite .2s}.d3{animation:blink 1.2s infinite .4s}
+.search-box:focus-within{box-shadow:0 0 0 3px rgba(0,199,169,.25),0 4px 20px rgba(0,122,104,.10);border-color:var(--im-teal)!important}
+input:focus{outline:none}
+.chip{transition:all .15s}.chip:hover{background:var(--im-teal-bg);color:var(--im-teal-dark);border-color:var(--im-teal-light)!important}
+.btn-im{background:linear-gradient(135deg,var(--im-teal-dark),var(--im-teal) 60%,var(--im-lime-dark));color:#fff}
+.btn-im:hover{filter:brightness(1.05)}
+.im-accent-bar{background:linear-gradient(90deg,var(--im-teal),var(--im-lime))}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:#e5e7eb;border-radius:4px}
+.modal-bg{backdrop-filter:blur(4px)}
+.path-crumb{font-size:11px;color:#94a3b8}
+.path-crumb b{color:#475569;font-weight:600}
+mark{background:#fef08a;color:inherit;padding:0 1px;border-radius:2px}
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- 헤더 -->
+<header class="fixed top-0 left-0 right-0 z-40 bg-white border-b border-gray-100 shadow-sm">
+  <div class="im-accent-bar h-1 w-full"></div>
+  <div class="px-5 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <img src="ci.png" alt="iM뱅크" onclick="resetSearch()" class="h-[22px] w-auto cursor-pointer"/>
+      <span class="text-xs font-bold px-2 py-1 rounded-full" style="background:var(--im-teal-bg);color:var(--im-teal-dark)">iM모드</span>
+    </div>
+    <button onclick="showAll()" class="text-sm text-gray-500 px-3 py-1.5 rounded-lg font-medium transition-colors" style="--tw-bg-opacity:1" onmouseover="this.style.background='var(--im-teal-bg)';this.style.color='var(--im-teal-dark)'" onmouseout="this.style.background='';this.style.color=''">전체 메뉴</button>
+  </div>
+</header>
+
+<!-- 메인 -->
+<main class="pt-20 pb-20 px-4 min-h-screen flex flex-col items-center">
+  <section id="search-section" class="w-full max-w-2xl flex flex-col items-center transition-all duration-500 mt-16">
+    <div id="hero" class="text-center mb-8">
+      <h1 class="text-3xl font-black text-gray-900 mb-2">무엇을 <span style="background:linear-gradient(135deg,var(--im-teal-dark),var(--im-teal),var(--im-lime-dark));-webkit-background-clip:text;background-clip:text;color:transparent">도와드릴까요?</span></h1>
+      <p class="text-gray-400 text-sm">대화하듯 말씀해 주세요. iM이 메뉴를 찾아드립니다.</p>
+    </div>
+    <div class="search-box w-full flex items-center gap-2 bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm">
+      <svg class="w-5 h-5 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+      </svg>
+      <input id="q" type="text" placeholder="예) 친구한테 10만원 보내야해, 달러 사고 싶어, 카드 잃어버렸어..."
+        class="flex-1 text-base text-gray-800 placeholder-gray-400 bg-transparent" autocomplete="off"/>
+      <div id="wave-vis" class="hidden items-center gap-0.5 h-6 mx-1">
+        <div class="wave-bar w1 h-2"></div><div class="wave-bar w2 h-4"></div>
+        <div class="wave-bar w3 h-5"></div><div class="wave-bar w4 h-4"></div><div class="wave-bar w5 h-2"></div>
+      </div>
+      <button id="mic-btn" onclick="toggleMic()" title="음성검색"
+        class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors" style="background:var(--im-teal-bg)">
+        <svg id="mic-icon" class="w-4 h-4" style="color:var(--im-teal-dark)" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+        </svg>
+      </button>
+      <button onclick="doSearch()" class="btn-im px-4 py-2 text-sm font-bold rounded-xl transition-colors flex-shrink-0">검색</button>
+    </div>
+    <!-- 추천 예시 -->
+    <div id="chips" class="flex flex-wrap gap-2 mt-3 justify-center">
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('잔액 얼마 있어')">💰 잔액</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('친구한테 돈 보내고 싶어')">💸 송금</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('달러 환전하고 싶어')">💱 환전</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('미국으로 돈 보내야 해')">🌐 해외송금</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('카드 잃어버렸어')">🚨 카드분실</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('적금 가입할래')">🐷 적금</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('집 살 때 받는 대출')">🏠 주담대</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('전기요금 내야 해')">⚡ 공과금</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('OTP 재발급')">🔐 OTP</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('이체한도 올리고 싶어')">📈 이체한도</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('IRP 퇴직연금')">👴 퇴직연금</button>
+      <button class="chip px-3 py-1.5 text-xs bg-white border border-gray-200 text-gray-600 rounded-full shadow-sm" onclick="quick('비밀번호 잊어버렸어')">🔑 비번분실</button>
+    </div>
+  </section>
+
+  <!-- 로딩 -->
+  <div id="loading" class="hidden flex-col items-center gap-2 mt-16">
+    <div class="flex gap-1.5">
+      <div class="w-2.5 h-2.5 rounded-full d1" style="background:var(--im-teal-light)"></div>
+      <div class="w-2.5 h-2.5 rounded-full d2" style="background:var(--im-teal)"></div>
+      <div class="w-2.5 h-2.5 rounded-full d3" style="background:var(--im-teal-dark)"></div>
+    </div>
+    <p class="text-sm text-gray-400">메뉴를 찾고 있습니다...</p>
+  </div>
+
+  <!-- AI 응답 영역 -->
+  <div id="ai-reply" class="hidden w-full max-w-3xl mt-4 mb-2"></div>
+
+  <!-- 결과 -->
+  <div id="results" class="hidden w-full max-w-3xl mt-2">
+    <div class="flex items-center justify-between mb-3 px-1">
+      <div>
+        <p id="result-query" class="text-xs text-gray-400 mb-0.5"></p>
+        <p id="result-count" class="text-base font-bold text-gray-900"></p>
+      </div>
+      <button onclick="resetSearch()" class="text-sm text-gray-400 flex items-center gap-1 transition-colors" onmouseover="this.style.color='var(--im-teal-dark)'" onmouseout="this.style.color=''">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+        </svg>새 검색
+      </button>
+    </div>
+    <div id="result-list" class="flex flex-col gap-2.5"></div>
+    <div id="result-more" class="hidden mt-3 text-center">
+      <button onclick="showMoreResults()" class="text-sm font-semibold hover:underline" style="color:var(--im-teal-dark)">더 보기</button>
+    </div>
+  </div>
+
+  <!-- 빈 결과 / 챗봇 되묻기 -->
+  <div id="empty" class="hidden w-full max-w-3xl mt-6">
+    <div class="bg-white rounded-2xl border border-gray-100 p-6 text-center shadow-sm">
+      <div class="text-4xl mb-3">🤔</div>
+      <p class="text-gray-700 font-bold mb-1" id="empty-title">정확히 일치하는 메뉴가 없어요</p>
+      <p class="text-sm text-gray-400 mb-4">혹시 이런 걸 찾으시나요?</p>
+      <div id="empty-suggest" class="flex flex-wrap gap-2 justify-center"></div>
+    </div>
+  </div>
+
+  <!-- 전체 서비스 -->
+  <div id="all-services" class="hidden w-full max-w-5xl mt-6">
+    <div class="flex items-center justify-between mb-5 px-1">
+      <h2 class="text-xl font-bold text-gray-900">전체 메뉴</h2>
+      <button onclick="resetSearch()" class="text-sm text-gray-400 flex items-center gap-1 transition-colors" onmouseover="this.style.color='var(--im-teal-dark)'" onmouseout="this.style.color=''">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+        </svg>뒤로
+      </button>
+    </div>
+    <div id="all-grid"></div>
+  </div>
+</main>
+
+<!-- 메뉴 상세 모달 -->
+<div id="svc-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div class="modal-bg absolute inset-0 bg-black/40" onclick="closeModal()"></div>
+  <div class="relative bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden">
+    <div id="modal-banner" class="h-24 flex items-center justify-center">
+      <div id="modal-icon-wrap" class="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shadow-lg bg-white"></div>
+    </div>
+    <div class="p-6">
+      <p id="modal-path" class="text-xs text-gray-400 mb-2"></p>
+      <h3 id="modal-name" class="text-2xl font-black text-gray-900 mb-2"></h3>
+      <p class="text-gray-500 text-sm mb-5">iM뱅크 앱에서 해당 메뉴로 바로 이동합니다.</p>
+      <button id="modal-btn" onclick="handleServiceClick()" class="w-full py-3.5 rounded-2xl text-white font-bold text-base shadow transition-colors">메뉴로 이동 →</button>
+      <button onclick="closeModal()" class="w-full py-3 rounded-2xl text-gray-500 font-medium text-sm mt-2 hover:bg-gray-100 transition-colors">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 완료 모달 -->
+<div id="done-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+  <div class="modal-bg absolute inset-0 bg-black/40" onclick="closeDone()"></div>
+  <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-8 text-center">
+    <div class="text-5xl mb-4">✅</div>
+    <h3 class="text-xl font-black text-gray-900 mb-2" id="done-title">메뉴 연결 완료</h3>
+    <p class="text-gray-500 text-sm mb-6">실제 앱에서는 해당 화면으로 바로 이동합니다.</p>
+    <button onclick="closeDone()" class="btn-im w-full py-3 font-bold rounded-xl transition-colors">확인</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// 카테고리별 색상/이모지 (13개 대분류)
+// ══════════════════════════════════════════════════════
+// iM뱅크 브랜드 컬러 중심 팔레트 (teal/lime 톤 우선)
+const CAT_INFO = {
+  '조회·관리':   {col:'#00C7A9', emoji:'💰'},
+  '이체·출금':   {col:'#007a68', emoji:'💸'},
+  '상품몰':      {col:'#b8a200', emoji:'🛍️'},
+  '상품관리':    {col:'#10b981', emoji:'📦'},
+  '카드':        {col:'#0891b2', emoji:'💳'},
+  '외환':        {col:'#0d9488', emoji:'💱'},
+  '서비스':      {col:'#14b8a6', emoji:'🔧'},
+  '마이데이터':  {col:'#059669', emoji:'📊'},
+  '생활/제휴':   {col:'#84cc16', emoji:'🎁'},
+  '인증서':      {col:'#0e7490', emoji:'📜'},
+  '보안':        {col:'#047857', emoji:'🛡️'},
+  '고객센터':    {col:'#475569', emoji:'🎧'},
+  '설정':        {col:'#64748b', emoji:'⚙️'},
+};
+const DEFAULT_CAT = {col:'#6B7280', emoji:'📁'};
+function catInfo(c){ return CAT_INFO[c] || DEFAULT_CAT; }
+
+// ══════════════════════════════════════════════════════
+// 동의어 사전 (대화체 → 메뉴 키워드)
+// ══════════════════════════════════════════════════════
+const SYN = {
+  // 송금/이체
+  '송금':['이체','계좌이체','보내'],
+  '보내':['이체','송금'],
+  '돈보내':['이체','송금','계좌이체'],
+  '쏴':['이체','송금'],
+  '입금받':['받기','받은내역'],
+  '받기':['받은내역','송금요청'],
+  '더치페이':['받기','송금요청'],
+  '예약송금':['예약이체'],
+  '나중에이체':['예약이체'],
+  '매월이체':['자동이체'],
+  '정기이체':['자동이체'],
+  // 환전/외환
+  '달러':['환전','외화','외환','환율'],
+  '엔화':['환전','외화','환율'],
+  '엔':['환전','외화','환율'],
+  '유로':['환전','외화','환율'],
+  '환전':['외화','외환','외화이체'],
+  '외화':['외환','환전'],
+  '여행':['환전','외화'],
+  '직구':['환전','외화','GLN'],
+  '해외결제':['GLN','외화','환전'],
+  // 해외송금
+  '해외송금':['해외송금','외화송금','SWIFT'],
+  '미국송금':['해외송금','외화송금'],
+  '외국송금':['해외송금','외화송금'],
+  '유학':['해외송금','외화'],
+  // 잔액/조회
+  '잔액':['전체계좌조회','계좌조회'],
+  '얼마':['전체계좌조회','잔액','조회'],
+  '돈얼마':['전체계좌조회','잔액'],
+  '통장':['계좌'],
+  '내역':['거래내역조회'],
+  '입출금내역':['거래내역조회'],
+  '쓴거':['거래내역조회'],
+  '소비':['거래내역조회','마이데이터'],
+  // 분실/사고
+  '잃어버':['분실','사고신고'],
+  '잃어':['분실','사고신고'],
+  '도난':['분실','사고신고'],
+  '사라':['분실','사고신고'],
+  '분실':['분실신고','사고신고','분실관리'],
+  '카드정지':['카드','분실신고','분실관리'],
+  '통장분실':['통장 분실신고','사고신고'],
+  // 비밀번호/보안
+  '비번':['비밀번호'],
+  '패스워드':['비밀번호'],
+  '비밀번호잊':['비밀번호 재설정','오입력 해제','비밀번호 변경'],
+  '비밀번호몰':['비밀번호 재설정','오입력 해제'],
+  '잠금':['거래잠금','비밀번호'],
+  // 예금/적금
+  '저축':['예금','적금'],
+  '목돈':['예금','정기예금'],
+  '적금':['적금','자유적금'],
+  '예금':['예금','정기예금','예적금'],
+  '예금가입':['입출금계좌개설','예금','상품몰'],
+  '적금가입':['예금','적금','상품몰'],
+  '청약':['주택청약','청약'],
+  // 대출
+  '빌리':['대출'],
+  '빌려':['대출'],
+  '돈빌':['대출'],
+  '급전':['대출','신용대출'],
+  '대출':['대출','상품몰'],
+  '신용대출':['신용대출','대출'],
+  '주담대':['주택담보대출','담보대출'],
+  '집담보':['주택담보대출'],
+  '집사':['주택담보대출','전세대출'],
+  '전세':['전세대출'],
+  '햇살론':['햇살론','iM햇살론뱅크'],
+  '마통':['마이너스','한도'],
+  '대출갚':['대출금상환','이자납부','상환'],
+  '대출이자':['대출이자조회','이자납부'],
+  '금리인하':['금리인하요구권'],
+  // 카드
+  '카드만들':['카드','상품몰','카드 상품몰'],
+  '카드신청':['카드','상품몰','카드 상품몰'],
+  '카드발급':['재발급','카드','상품몰'],
+  '카드내역':['이용내역 조회','이용내역'],
+  '카드결제일':['결제일'],
+  '결제일변경':['결제일'],
+  '카드한도':['한도조회','한도'],
+  '할부':['분할 납부','할부선결제'],
+  '리볼빙':['리볼빙','일부결제금액이월약정'],
+  '카드론':['장기카드대출','카드론'],
+  '현금서비스':['단기카드대출','현금서비스'],
+  '카드포인트':['포인트'],
+  // 공과금/세금
+  '전기':['전기요금'],
+  '전기세':['전기요금'],
+  '수도':['상하수도'],
+  '수도세':['상하수도'],
+  '가스':['공과금','생활요금'],
+  '관리비':['아파트관리비'],
+  '세금':['국세','지방세','국세/관세'],
+  '국세':['국세조회납부','국세자진납부'],
+  '지방세':['지방세납부'],
+  '자동차세':['지방세','국세'],
+  '재산세':['지방세','국세'],
+  '부가세':['국세'],
+  '범칙금':['경찰청범칙금'],
+  '4대보험':['통합사회보험료','국민연금'],
+  '국민연금':['국민연금','연금/보험료'],
+  '등록금':['대학(원)등록금','등록금'],
+  '관세':['관세조회납부'],
+  // 투자/연금
+  '펀드':['펀드'],
+  '투자':['펀드','ETF','신탁','상품관리'],
+  'ETF':['ETF','퇴직연금 ETF'],
+  'irp':['IRP','퇴직연금','개인형IRP'],
+  '퇴직연금':['퇴직연금','IRP'],
+  '연금':['퇴직연금','연금','연금저축','국민연금'],
+  '노후':['퇴직연금','연금'],
+  '신탁':['신탁'],
+  '보험가입':['보험','상품몰','보험/노란우산'],
+  '실손':['보험','내보험조회'],
+  '보험금':['보험','내보험조회','보험해약환급금'],
+  '노란우산':['노란우산공제','노란우산'],
+  'isa':['ISA','개인종합자산관리'],
+  // 인증/OTP
+  'otp':['OTP','디지털 OTP','보안'],
+  '인증서':['인증서','금융인증','공동인증','퀵인증'],
+  '인증서발급':['인증서 발급','금융인증','공동인증'],
+  '얼굴인증':['얼굴인증'],
+  '지문':['지문정보','퀵인증'],
+  '간편비번':['간편비밀번호','퀵인증'],
+  '간편비밀번호':['간편비밀번호','퀵인증'],
+  // 영업점/고객센터
+  '지점':['영업점찾기','영업점'],
+  '영업점':['영업점찾기'],
+  'atm':['ATM출금','영업점','외국통화 보유점'],
+  '상담':['고객상담','고객센터','상담예약'],
+  '전화':['고객상담','고객센터'],
+  '문의':['고객의견','고객센터','자주하는질문'],
+  '챗봇':['고객센터','고객상담'],
+  '민원':['민원접수','고객의견'],
+  // 설정/기타
+  '글자':['글자크기설정'],
+  '폰트':['글자크기설정'],
+  '언어':['Language','언어'],
+  '알림':['Push알리미','알림서비스','문자통지'],
+  '오픈뱅킹':['오픈뱅킹'],
+  '신용점수':['내신용점수','신용점수'],
+  '가계부':['MY 가계부','가계부','마이데이터'],
+  '계좌개설':['입출금계좌개설','뱅킹가입'],
+  '신규가입':['뱅킹가입','iM뱅크가입'],
+  '회원가입':['뱅킹가입','iM뱅크가입'],
+  '탈퇴':['해지','iM뱅크앱 가입/해지'],
+  '증명서':['증명서 및 서류 발급','증명서'],
+  '잔액증명':['증명서'],
+  '거래내역서':['증명서','거래내역조회'],
+  '체리':['기부','체리'],
+  '기부':['기부','사랑나눔','기부하기'],
+  // 자주쓰는 모호 단어
+  '돈':['이체','잔액','계좌'],
+  '계좌':['계좌','전체계좌조회'],
+  '월급':['자동이체','주거래','급여'],
+};
+
+// ══════════════════════════════════════════════════════
+// 의도(문장) 패턴 — 풀문장에서 강한 신호 잡아 가중치 부여
+// ══════════════════════════════════════════════════════
+const INTENTS = [
+  {re:/(잃어버|잃어|분실|도난|사라졌|없어졌|훔쳐)/, boost:['분실신고','사고신고','분실관리']},
+  {re:/(얼마.*있|잔액|남.*돈|돈.*얼마|통장.*잔|계좌.*잔)/, boost:['전체계좌조회']},
+  {re:/(비밀번호.*(잊|몰|기억|모르))|(비번.*(잊|몰|모르))|(패스워드.*(잊|몰))/, boost:['비밀번호 재설정','비밀번호 오입력 해제','비밀번호 변경']},
+  {re:/(돈.*(보내|쏴|이체|송금))|(송금|이체)|((친구|동생|엄마|아빠|형|언니|누나|오빠).*(원|만원))/, boost:['계좌이체','이체','즉시이체']},
+  {re:/(달러|엔화|유로|위안|외화).*(사|환전|바꾸)|환전|여행.*돈|여행.*달러/, boost:['환전','외화이체']},
+  {re:/(해외.*(보내|송금))|(외국.*송금)|(미국|일본|중국|영국|유럽).*(보내|송금)|유학생/, boost:['해외송금']},
+  {re:/(대출.*(받|알아|신청))|(돈.*빌|급전|대출가능|한도조회)/, boost:['대출','상품몰','신용대출']},
+  {re:/(집.*(사|살))|(아파트.*(사|살))|(주택.*담보)|주담대/, boost:['주택담보대출','IM주택담보대출','부동산']},
+  {re:/(전세.*(살|구|얻|대출))|전세금/, boost:['전세대출']},
+  {re:/(카드.*(만들|신청|발급))|(체크카드|신용카드).*(만들|신청)/, boost:['카드 상품몰','상품몰','재발급']},
+  {re:/(적금.*(들|가입))|저축|목돈.*모/, boost:['적금','예금','상품몰']},
+  {re:/청약/, boost:['주택청약','청약']},
+  {re:/(전기|수도|가스|통신|관리비|공과금).*(요금|내|납부)/, boost:['공과금','생활요금']},
+  {re:/(세금|국세|지방세|자동차세|재산세|부가세).*(내|납부)|연말정산/, boost:['국세','지방세','국세/관세']},
+  {re:/(노후|연금|퇴직)/, boost:['퇴직연금','연금','IRP']},
+  {re:/(펀드|투자|ETF)/, boost:['펀드','ETF','상품관리']},
+  {re:/(지점|영업점|atm).*(어디|찾|위치|가까)|atm/i, boost:['영업점찾기','ATM']},
+  {re:/(상담|전화|문의|콜센터|챗봇)/, boost:['고객상담','고객센터','자주하는 질문']},
+  {re:/이체.*한도|한도.*(올|높|상향|증액)/, boost:['이체한도변경','한도제한계좌']},
+  {re:/otp/i, boost:['OTP','디지털 OTP']},
+  {re:/(인증서.*(발급|갱신|만들|등록))/, boost:['금융인증','공동인증','인증서 발급']},
+  {re:/보이스피싱|사기|이상한.*거래/, boost:['전자금융사기예방','안심차단','보안서비스']},
+  {re:/(글자|폰트).*(크|작|키|줄)/, boost:['글자크기설정']},
+  {re:/(외국인|영어|english)/i, boost:['Language']},
+];
+
+// ══════════════════════════════════════════════════════
+// 한국어 전처리
+// ══════════════════════════════════════════════════════
+const PARTICLES = ['으로','에서','한테','에게','부터','까지','이랑','하고','으로','이나','만큼','처럼','보다','마다','조차','이고','이며','이라','이라서','이어서','라서','어요','에요','예요','이에요','입니다','을','를','이','가','은','는','에','의','와','과','도','만','요','좀','해줘','해주세요','하고싶어','하고싶','싶어','싶다','싶','알려줘','알려주세요','보여줘','보여주세요','어떻게','어디','어디서','어디에','뭐','뭔가','있나','있어','있을까','없나','없어','네','네요','했어','할래','할게','할거','거','게'];
+
+function normalize(s){
+  return (s||'').toLowerCase()
+    .replace(/[.,!?。、・·…~"'`()\[\]{}<>:;\\\/]/g,' ')
+    .replace(/\s+/g,' ').trim();
+}
+
+function tokenize(q){
+  let s = ' '+q+' ';
+  // 조사/어미 제거 (긴 것부터)
+  PARTICLES.sort((a,b)=>b.length-a.length).forEach(p=>{
+    s = s.replace(new RegExp(p+'(?=\\s)','g'),' ');
+  });
+  return s.split(/\s+/).filter(w=>w && w.length>=1);
+}
+
+function expandTokens(tokens, rawQ){
+  const set = new Set(tokens);
+  // 토큰 단위 동의어
+  tokens.forEach(t=>{
+    if(SYN[t]) SYN[t].forEach(s=>set.add(s.toLowerCase()));
+  });
+  // 부분일치 동의어 (예: "비밀번호잊" 같은 키)
+  for(const k in SYN){
+    if(rawQ.includes(k)) SYN[k].forEach(s=>set.add(s.toLowerCase()));
+  }
+  return [...set];
+}
+
+function bigrams(s){
+  const out=[]; const c = s.replace(/\s/g,'');
+  for(let i=0;i<c.length-1;i++) out.push(c.slice(i,i+2));
+  return out;
+}
+
+// ══════════════════════════════════════════════════════
+// 검색 엔진
+// ══════════════════════════════════════════════════════
+// 사전 색인
+const MENUS = (window.IM_MENUS||[]).map(m=>{
+  const fullText = m.p.join(' ').toLowerCase();
+  return {
+    ...m,
+    _text: fullText,
+    _name: m.n.toLowerCase(),
+    _grams: bigrams(fullText)
+  };
+});
+
+function search(rawQ){
+  const q = normalize(rawQ);
+  if(!q) return [];
+  const tokens = tokenize(q);
+  const expanded = expandTokens(tokens, q);
+
+  // 의도 매칭
+  const intentTerms = new Set();
+  INTENTS.forEach(it=>{
+    if(it.re.test(rawQ) || it.re.test(q)){
+      it.boost.forEach(b=>intentTerms.add(b.toLowerCase()));
+    }
+  });
+
+  const qGrams = bigrams(q);
+
+  const scored = MENUS.map(m=>{
+    let s = 0;
+
+    // 1. 완전/부분 매칭
+    if(m._name === q) s += 1000;
+    else if(m._name.includes(q)) s += 350;
+    if(m._text.includes(q) && m._name !== q) s += 120;
+
+    // 2. 토큰/동의어 매칭
+    expanded.forEach(t=>{
+      if(!t || t.length < 1) return;
+      if(t.length === 1){
+        // 단글자는 leaf에서만 약하게
+        if(m._name.includes(t)) s += 5;
+        return;
+      }
+      if(m._name.includes(t)) s += 60;
+      else if(m._text.includes(t)) s += 28;
+    });
+
+    // 3. 의도 부스트
+    intentTerms.forEach(t=>{
+      if(m._name.includes(t)) s += 90;
+      else if(m._text.includes(t)) s += 45;
+    });
+
+    // 4. 최상위 카테고리 보너스 (의도가 카테고리를 직접 가리키면)
+    if(intentTerms.has(m.c.toLowerCase())) s += 10;
+
+    // 5. fuzzy fallback (점수 약하면 bigram 유사도)
+    if(s < 30 && q.length >= 2){
+      let overlap = 0;
+      qGrams.forEach(g=>{ if(m._grams.includes(g)) overlap++; });
+      if(overlap >= 2) s += overlap * 4;
+    }
+
+    // 6. leaf 메뉴(실제 실행 가능)에 약한 가산
+    if(m.p.length >= 2) s += 2;
+
+    return {m, s};
+  });
+
+  return scored
+    .filter(x=>x.s > 12)
+    .sort((a,b)=>b.s - a.s)
+    .map(x=>x.m);
+}
+
+// ══════════════════════════════════════════════════════
+// 음성 인식 (Web Speech API)
+// ══════════════════════════════════════════════════════
+let recog=null, isRec=false;
+
+function toggleMic(){
+  const SR = window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){
+    toast('⚠️ 이 브라우저는 음성 인식을 지원하지 않습니다 (Chrome/Edge 권장)');
+    return;
+  }
+  isRec ? stopMic() : startMic();
+}
+
+function startMic(){
+  const SR = window.SpeechRecognition||window.webkitSpeechRecognition;
+  recog = new SR();
+  recog.lang='ko-KR';
+  recog.continuous=false;
+  recog.interimResults=true;
+  recog.maxAlternatives=3;
+
+  recog.onstart=()=>{
+    isRec=true;
+    document.getElementById('mic-btn').classList.add('mic-active','!bg-red-100');
+    document.getElementById('mic-icon').classList.replace('text-blue-600','text-red-500');
+    const wv = document.getElementById('wave-vis');
+    wv.classList.remove('hidden'); wv.classList.add('flex');
+    document.getElementById('q').placeholder='듣고 있어요...';
+  };
+
+  recog.onresult=e=>{
+    let final='', interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal) final+=e.results[i][0].transcript;
+      else interim+=e.results[i][0].transcript;
+    }
+    document.getElementById('q').value = normalize(final||interim);
+  };
+
+  recog.onend=()=>{
+    stopMic();
+    setTimeout(()=>{
+      const v = normalize(document.getElementById('q').value);
+      if(v) doSearch();
+    }, 120);
+  };
+
+  recog.onerror=(ev)=>{
+    stopMic();
+    if(ev.error==='not-allowed') toast('🎙️ 마이크 권한을 허용해 주세요');
+    else if(ev.error==='no-speech') toast('🎙️ 음성이 감지되지 않았어요');
+    else toast('음성 인식 오류: '+ev.error);
+  };
+
+  try{ recog.start(); }
+  catch(e){ stopMic(); toast('음성 인식을 시작할 수 없습니다'); }
+}
+
+function stopMic(){
+  isRec=false;
+  try{recog&&recog.stop();}catch(e){}
+  document.getElementById('mic-btn').classList.remove('mic-active','!bg-red-100');
+  document.getElementById('mic-icon').classList.replace('text-red-500','text-blue-600');
+  const wv = document.getElementById('wave-vis');
+  wv.classList.add('hidden'); wv.classList.remove('flex');
+  document.getElementById('q').placeholder='예) 친구한테 10만원 보내야해, 달러 사고 싶어, 카드 잃어버렸어...';
+}
+
+// ══════════════════════════════════════════════════════
+// 검색 실행
+// ══════════════════════════════════════════════════════
+function quick(q){ document.getElementById('q').value=q; doSearch(); }
+
+let _lastResults = [];
+let _shownCount = 0;
+const PAGE_SIZE = 8;
+
+function doSearch(){
+  const rawQ = document.getElementById('q').value;
+  const q = normalize(rawQ);
+  if(!q){ toast('검색어를 입력해 주세요'); return; }
+
+  // UI 전환
+  document.getElementById('loading').classList.remove('hidden');
+  document.getElementById('loading').classList.add('flex','flex-col');
+  document.getElementById('results').classList.add('hidden');
+  document.getElementById('all-services').classList.add('hidden');
+  document.getElementById('empty').classList.add('hidden');
+  document.getElementById('ai-reply').classList.add('hidden');
+  document.getElementById('search-section').classList.replace('mt-16','mt-4');
+  document.getElementById('hero').classList.add('hidden');
+  document.getElementById('chips').classList.add('hidden');
+
+  setTimeout(()=>{
+    const hits = search(rawQ);
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('loading').classList.remove('flex','flex-col');
+
+    if(!hits.length){
+      showEmpty(rawQ);
+      return;
+    }
+
+    _lastResults = hits;
+    _shownCount = 0;
+
+    // AI 응답 (챗봇 톤)
+    showAiReply(rawQ, hits);
+
+    document.getElementById('result-query').textContent=`"${rawQ}" 검색 결과`;
+    document.getElementById('result-count').textContent=`${hits.length}개 메뉴를 찾았어요`;
+    document.getElementById('result-list').innerHTML='';
+    showMoreResults();
+    document.getElementById('results').classList.remove('hidden');
+  }, 220);
+}
+
+function showAiReply(q, hits){
+  const top = hits[0];
+  const cat = catInfo(top.c);
+  const path = top.p.join(' › ');
+  const div = document.getElementById('ai-reply');
+  div.innerHTML = `
+    <div class="flex gap-3 items-start bg-white rounded-2xl p-4 shadow-sm" style="border:1px solid #b6ebe2">
+      <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-black text-sm flex-shrink-0" style="background:linear-gradient(135deg,var(--im-teal-dark),var(--im-teal),var(--im-lime-dark))">iM</div>
+      <div class="flex-1">
+        <p class="text-sm text-gray-700 leading-relaxed">
+          말씀하신 내용은 <b class="text-gray-900">"${escapeHtml(top.n)}"</b> 메뉴와 가장 비슷해요.<br>
+          <span class="text-xs text-gray-400">${escapeHtml(path)}</span>
+        </p>
+      </div>
+    </div>`;
+  div.classList.remove('hidden');
+}
+
+function showMoreResults(){
+  const list = document.getElementById('result-list');
+  const slice = _lastResults.slice(_shownCount, _shownCount + PAGE_SIZE);
+  slice.forEach((m,i)=>{
+    list.appendChild(renderRow(m, _shownCount + i));
+  });
+  _shownCount += slice.length;
+  const more = document.getElementById('result-more');
+  if(_shownCount < _lastResults.length) more.classList.remove('hidden');
+  else more.classList.add('hidden');
+}
+
+function showEmpty(q){
+  document.getElementById('empty').classList.remove('hidden');
+  document.getElementById('empty-title').textContent = `"${q}"에 정확히 일치하는 메뉴가 없어요`;
+  // 카테고리 추천
+  const sug = document.getElementById('empty-suggest');
+  sug.innerHTML = '';
+  const cats = Object.keys(CAT_INFO).slice(0, 8);
+  cats.forEach(c=>{
+    const ci = catInfo(c);
+    const b = document.createElement('button');
+    b.className = 'px-3 py-1.5 text-xs rounded-full font-semibold border';
+    b.style.cssText = `background:${ci.col}15;color:${ci.col};border-color:${ci.col}40`;
+    b.textContent = `${ci.emoji} ${c}`;
+    b.onclick = ()=>quick(c);
+    sug.appendChild(b);
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// 행 렌더링 (경로 강조)
+// ══════════════════════════════════════════════════════
+function escapeHtml(s){return (s+'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+
+function renderRow(m, idx){
+  const ci = catInfo(m.c);
+  const div = document.createElement('div');
+  div.className = 'card card-in bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center gap-4';
+  div.style.animationDelay = `${Math.min(idx,10)*0.04}s`;
+  div.onclick = ()=>openModal(m);
+
+  const path = m.p.slice(0,-1).map(p=>`<b>${escapeHtml(p)}</b>`).join(' › ');
+  div.innerHTML = `
+    <div class="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 text-2xl"
+         style="background:${ci.col}1A">${ci.emoji}</div>
+    <div class="flex-1 min-w-0">
+      <p class="path-crumb mb-0.5 truncate">${path || `<b>${escapeHtml(m.c)}</b>`}</p>
+      <h3 class="text-base font-bold text-gray-900 truncate">${escapeHtml(m.n)}</h3>
+    </div>
+    <svg class="w-5 h-5 text-gray-300 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+    </svg>`;
+  return div;
+}
+
+// ══════════════════════════════════════════════════════
+// 전체 메뉴
+// ══════════════════════════════════════════════════════
+function showAll(){
+  document.getElementById('results').classList.add('hidden');
+  document.getElementById('empty').classList.add('hidden');
+  document.getElementById('ai-reply').classList.add('hidden');
+  document.getElementById('search-section').classList.replace('mt-16','mt-4');
+  document.getElementById('hero').classList.add('hidden');
+  document.getElementById('chips').classList.add('hidden');
+
+  const container = document.getElementById('all-grid');
+  container.innerHTML='';
+  const cats = [...new Set(MENUS.map(m=>m.c))];
+  cats.forEach(cat=>{
+    const ci = catInfo(cat);
+    const items = MENUS.filter(m=>m.c===cat);
+    const sec = document.createElement('div');
+    sec.className = 'mb-8';
+    sec.innerHTML = `
+      <div class="flex items-center gap-2 mb-3">
+        <div class="w-2 h-5 rounded-full" style="background:${ci.col}"></div>
+        <h3 class="text-base font-bold text-gray-900">${ci.emoji} ${escapeHtml(cat)}</h3>
+        <span class="text-xs text-gray-400">${items.length}개</span>
+      </div>
+      <div class="flex flex-col gap-2"></div>`;
+    const list = sec.querySelector('div.flex.flex-col');
+    items.forEach((m,i)=>list.appendChild(renderRow(m,i)));
+    container.appendChild(sec);
+  });
+  document.getElementById('all-services').classList.remove('hidden');
+}
+
+// ══════════════════════════════════════════════════════
+// 모달
+// ══════════════════════════════════════════════════════
+let curSvc=null;
+
+function openModal(m){
+  curSvc=m;
+  const ci = catInfo(m.c);
+  document.getElementById('modal-banner').style.background =
+    `linear-gradient(135deg,${ci.col}E0,${ci.col}80)`;
+  document.getElementById('modal-icon-wrap').textContent = ci.emoji;
+  document.getElementById('modal-path').textContent = m.p.slice(0,-1).join(' › ') || m.c;
+  document.getElementById('modal-name').textContent = m.n;
+  document.getElementById('modal-btn').style.background = ci.col;
+  document.getElementById('svc-modal').classList.remove('hidden');
+}
+
+function closeModal(){ document.getElementById('svc-modal').classList.add('hidden'); }
+
+function handleServiceClick(){
+  closeModal();
+  document.getElementById('done-title').textContent = `${curSvc?.n} 메뉴로 이동합니다`;
+  document.getElementById('done-modal').classList.remove('hidden');
+}
+function closeDone(){ document.getElementById('done-modal').classList.add('hidden'); }
+
+// ══════════════════════════════════════════════════════
+// 초기화
+// ══════════════════════════════════════════════════════
+function resetSearch(){
+  document.getElementById('q').value='';
+  ['results','all-services','loading','empty','ai-reply'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  document.getElementById('loading').classList.remove('flex','flex-col');
+  document.getElementById('search-section').classList.replace('mt-4','mt-16');
+  ['hero','chips'].forEach(id=>document.getElementById(id).classList.remove('hidden'));
+}
+
+function toast(msg){
+  const t=document.createElement('div');
+  t.className='fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-sm px-5 py-2.5 rounded-xl shadow-lg z-[60] opacity-0 transition-opacity duration-200 max-w-xs text-center';
+  t.textContent=msg;
+  document.body.appendChild(t);
+  requestAnimationFrame(()=>{ t.style.opacity='1'; });
+  setTimeout(()=>{ t.style.opacity='0'; setTimeout(()=>t.remove(),200); },2800);
+}
+
+document.getElementById('q').addEventListener('keydown',e=>{
+  if(e.key==='Enter') doSearch();
+  if(e.key==='Escape') resetSearch();
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ closeModal(); closeDone(); }
+});
+</script>
+</body>
+</html>
